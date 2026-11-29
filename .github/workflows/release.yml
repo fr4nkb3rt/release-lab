@@ -1,0 +1,51 @@
+name: release-lab
+on:
+  workflow_dispatch:          # avvio manuale dalla scheda Actions
+
+jobs:
+  build:                      # BUILD ONCE: un solo artefatto, con la sua impronta sha256
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir out
+          echo "app build ${{ github.sha }} del $(date -u)" > out/app.txt
+          sha256sum out/app.txt | tee out/app.sha256
+      - uses: actions/upload-artifact@v4      # salva l'artefatto nella run
+        with: { name: app, path: out/ }
+
+  deploy-dev:
+    needs: build                # parte dopo build
+    runs-on: ubuntu-latest
+    environment: dev            # collega il job alle regole dell'environment dev
+    steps:
+      - uses: actions/download-artifact@v4    # riusa lo STESSO artefatto, non ricompila
+        with: { name: app }
+      - run: |
+          cat app.sha256
+          sha256sum -c app.sha256
+          echo "Deploy su DEV"
+
+  deploy-preprod:
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    environment: preprod        # qui scatta il wait timer
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - run: |
+          cat app.sha256
+          sha256sum -c app.sha256
+          echo "Deploy su PRE-PROD"
+
+  deploy-prod:
+    needs: deploy-preprod
+    runs-on: ubuntu-latest
+    environment: prod           # qui scattano approvazione e controllo del branch
+    concurrency: prod           # un solo deploy in Prod alla volta
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: app }
+      - run: |
+          cat app.sha256
+          sha256sum -c app.sha256
+          echo "Deploy su PROD"
