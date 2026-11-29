@@ -9,7 +9,7 @@ jobs:
       - run: |
           mkdir out
           echo "app build ${{ github.sha }} del $(date -u)" > out/app.txt
-          sha256sum out/app.txt | tee out/app.sha256
+          cd out && sha256sum app.txt | tee app.sha256 # nel file solo "app.txt", senza cartella
       - uses: actions/upload-artifact@v4      # salva l'artefatto nella run
         with: { name: app, path: out/ }
 
